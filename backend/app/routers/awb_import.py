@@ -1,7 +1,7 @@
 """Import shipments from an Excel sheet: each row becomes an AWB.
 
 Columns, by position (a header row is optional):
-A date | B tracking no. | C shipper | D weight (kg) | E country | F consignee | G service | H carrier
+A date | B tracking no. | C shipper | D weight (kg) | E country | F consignee | G nature (WPX/DOX) | H service
 """
 
 from datetime import UTC, date, datetime
@@ -38,7 +38,8 @@ COUNTRY_NAMES = {
     "CA": "Canada", "CAN": "Canada", "AUS": "Australia", "AU": "Australia", "PK": "Pakistan", "PAK": "Pakistan",
 }
 
-HEADER_WORDS = ("date", "tracking", "shipper", "weight", "consignee", "country", "service", "carrier", "name")
+HEADER_WORDS = ("date", "tracking", "shipper", "weight", "consignee", "country", "service", "carrier", "name", "nature")
+NATURES = ("WPX", "DOX")  # parcel / documents
 
 
 class ImportRow(CamelModel):
@@ -50,6 +51,7 @@ class ImportRow(CamelModel):
     weight: Decimal | None = None
     country: str = Field(default="", max_length=80)
     consignee: str = Field(default="", max_length=190)
+    nature: str = Field(default="WPX", max_length=10)
     service: str = Field(default="", max_length=60)
     carrier: str = Field(default="", max_length=40)
     customer_id: str | None = None
@@ -142,7 +144,9 @@ def check_row(r: ImportRow, db: DbSession, customers: dict[str, Customer], seen:
     if not r.country:
         r.errors.append("Destination country is missing.")
     if not r.service:
-        r.errors.append("Service is missing.")
+        r.errors.append("Service (column H) is missing.")
+    if r.nature not in NATURES:
+        r.errors.append(f"Nature (column G) must be WPX or DOX, not \"{r.nature}\".")
 
     customer = customers.get(r.shipper.lower()) if r.shipper else None
     r.customer_id = customer.id if customer else None
@@ -200,8 +204,9 @@ async def preview(file: UploadFile, _: StaffUser, db: DbSession):
                 weight=parse_weight(cells[3]),
                 country=COUNTRY_NAMES.get(country.upper().rstrip("."), country),
                 consignee=text(cells[5]),
-                service=text(cells[6]).upper(),
-                carrier=text(cells[7]).upper(),
+                nature=text(cells[6]).upper() or "WPX",
+                service=text(cells[7]).upper(),
+                carrier=text(cells[7]).upper()[:40],
             )
             check_row(r, db, customers, seen)
             if tracking_warning:
@@ -246,7 +251,7 @@ def find_imported(
         stmt = stmt.where(or_(
             Awb.number.like(like), Awb.carrier_tracking.like(like), Awb.shipper_name.like(like),
             Awb.consignee_name.like(like), Awb.consignee_country.like(like), Awb.service.like(like),
-            Awb.carrier.like(like), Awb.import_file.like(like),
+            Awb.carrier.like(like), Awb.nature.like(like), Awb.import_file.like(like),
         ))
     return list(db.scalars(stmt))
 
@@ -283,7 +288,7 @@ def delete_imported(body: DeleteIn, user: StaffUser, db: DbSession):
     return DeleteOut(deleted=len(awbs))
 
 
-EXPORT_HEADINGS =["Date", "Tracking No.", "Shipper", "Weight (kg)", "Country", "Consignee", "Service", "Carrier", "AWB #"]
+EXPORT_HEADINGS = ["Date", "Tracking No.", "Shipper", "Weight (kg)", "Country", "Consignee", "Nature", "Service", "AWB #"]
 
 
 def sheet_title(name: str, used: set[str]) -> str:
@@ -316,7 +321,7 @@ def export_imported(_: StaffUser, awbs: Imported):
         for a in rows:
             ws.append([
                 utc_to_office(a.created_at).date(), a.carrier_tracking, a.shipper_name, float(a.actual_weight),
-                a.consignee_country, a.consignee_name, a.service, a.carrier, a.number,
+                a.consignee_country, a.consignee_name, a.nature, a.service, a.number,
             ])
             r = ws.max_row
             ws.cell(r, 1).number_format = "DD-MMM-YY"
@@ -366,6 +371,7 @@ def commit(body: CommitIn, user: StaffUser, db: DbSession):
             customer_id=c.id if c else None,
             account_no=c.account_no if c else "",
             service=r.service,
+            nature=r.nature,
             actual_weight=r.weight,
             product_detail="",
             shipper_name=c.name if c else r.shipper,

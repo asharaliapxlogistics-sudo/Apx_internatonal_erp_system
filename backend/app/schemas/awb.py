@@ -114,6 +114,8 @@ class AwbIn(AwbBase):
 
 class AwbOut(AwbBase):
     product_detail: str = ""  # blank on AWBs imported from Excel
+    service: str = Field(default="", max_length=60)  # can be blank on old imports
+    nature: str = "WPX"  # WPX parcel / DOX documents
     number: str
     status: str  # Active / Void
     void_reason: str
@@ -144,6 +146,7 @@ def awb_out(awb) -> AwbOut:
         customer_id=awb.customer_id,
         account_no=awb.account_no,
         service=awb.service,
+        nature=awb.nature or "WPX",
         bag_number=awb.bag_number,
         shipper_reference=awb.shipper_reference,
         actual_weight=awb.actual_weight,

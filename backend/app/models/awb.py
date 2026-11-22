@@ -17,6 +17,8 @@ class Awb(Timestamps, Base):
     customer_id: Mapped[str | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"), index=True)
     account_no: Mapped[str] = mapped_column(String(20), default="")
     service: Mapped[str] = mapped_column(String(60))
+    # What is being sent: WPX (parcel) or DOX (documents). Not the service.
+    nature: Mapped[str] = mapped_column(String(10), default="WPX", server_default="WPX")
     bag_number: Mapped[str] = mapped_column(String(30), default="")
     shipper_reference: Mapped[str] = mapped_column(String(60), default="")
     actual_weight: Mapped[Decimal] = mapped_column(Numeric(10, 3))

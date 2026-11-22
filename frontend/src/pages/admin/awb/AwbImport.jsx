@@ -19,7 +19,7 @@ import { useDialog } from '../../../context/Dialog'
 import { useApi } from '../../../hooks/useApi'
 import { IMPORT_FIRST_DAY, commitImport, deleteImported, exportImported, listImported, previewImport } from '../../../lib/awb'
 
-const COLUMNS = ['Date', 'Tracking no.', 'Shipper', 'Weight (kg)', 'Country', 'Consignee', 'Service', 'Carrier']
+const COLUMNS = ['Date', 'Tracking no.', 'Shipper', 'Weight (kg)', 'Country', 'Consignee', 'Nature (WPX/DOX)', 'Service']
 const field =
   'rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-100 focus:outline-none'
 
@@ -204,8 +204,8 @@ function Uploader({ onImported, onClose }) {
                   <th className="px-3 py-3 text-right">Kg</th>
                   <th className="px-3 py-3">Country</th>
                   <th className="px-3 py-3">Consignee</th>
+                  <th className="px-3 py-3">Nature</th>
                   <th className="px-3 py-3">Service</th>
-                  <th className="px-3 py-3">Carrier</th>
                   <th className="px-3 py-3">Check</th>
                 </tr>
               </thead>
@@ -227,8 +227,8 @@ function Uploader({ onImported, onClose }) {
                       <td className="px-3 py-2 text-right tabular-nums">{r.weight ?? '—'}</td>
                       <td className="px-3 py-2">{r.country}</td>
                       <td className="px-3 py-2 font-semibold text-ink-900">{r.consignee}</td>
+                      <td className="px-3 py-2">{r.nature}</td>
                       <td className="px-3 py-2">{r.service}</td>
-                      <td className="px-3 py-2">{r.carrier}</td>
                       <td className="min-w-56 px-3 py-2 text-xs">
                         {r.errors.map((m) => (
                           <p key={m} className="flex gap-1 text-accent-600">
@@ -306,8 +306,8 @@ function SheetCard({ file, awbs, hits, focused, onExport, exporting, onDelete, d
               <th className="px-4 py-2.5">Shipper</th>
               <th className="px-4 py-2.5">Consignee</th>
               <th className="px-4 py-2.5">Country</th>
+              <th className="px-4 py-2.5">Nature</th>
               <th className="px-4 py-2.5">Service</th>
-              <th className="px-4 py-2.5">Carrier</th>
               <th className="px-4 py-2.5 text-right">Kg</th>
             </tr>
           </thead>
@@ -330,8 +330,8 @@ function SheetCard({ file, awbs, hits, focused, onExport, exporting, onDelete, d
                 <td className="px-4 py-2.5">{a.shipper.name}</td>
                 <td className="px-4 py-2.5 font-semibold text-ink-900">{a.consignee.name}</td>
                 <td className="px-4 py-2.5">{a.consignee.country}</td>
-                <td className="px-4 py-2.5">{a.service}</td>
-                <td className="px-4 py-2.5">{a.carrier}</td>
+                <td className="px-4 py-2.5">{a.nature}</td>
+                <td className="px-4 py-2.5">{a.service || <span className="text-slate-400">—</span>}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{a.actualWeight}</td>
               </tr>
             ))}

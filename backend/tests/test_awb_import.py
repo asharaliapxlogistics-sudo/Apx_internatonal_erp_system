@@ -47,6 +47,8 @@ def test_import_preview_and_commit(client, staff):
 
     awb = client.get(f"/api/awbs/{created[0]}", headers=staff).json()
     assert awb["carrierTracking"] == "9205590123456789012345" and awb["carrier"] == "FEDEX"
+    # Column G is the nature (WPX/DOX), column H the service.
+    assert awb["nature"] == "WPX" and awb["service"] == "FEDEX"
     assert awb["shipper"]["name"] == "Raheel Leather" and awb["shipper"]["city"] == "Karachi"
     assert awb["consignee"]["address"] == "" and awb["actualWeight"] == 0.5
     assert awb["createdAt"].startswith("2026-11-10")
@@ -73,6 +75,7 @@ def test_import_preview_and_commit(client, staff):
     values = [list(r) for r in wb["10 Nov"].iter_rows(values_only=True)]
     assert values[0][:3] == ["Date", "Tracking No.", "Shipper"]
     assert values[1][1] == "9205590123456789012345" and values[1][5] == "ERIKA HUDSON" and values[1][8] == created[0]
+    assert values[0][6:8] == ["Nature", "Service"] and values[1][6:8] == ["WPX", "FEDEX"]
     assert values[-1][0] == "Total" and values[-1][3] == 3.0
     # One sheet only, by its imported file name.
     one = client.get("/api/awb-import/export", headers=staff, params={"from": "2026-11-10", "to": "2026-11-10", "file": "10 Nov.xlsx"})
