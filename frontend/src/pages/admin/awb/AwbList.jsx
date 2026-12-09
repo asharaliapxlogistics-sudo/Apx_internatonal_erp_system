@@ -24,6 +24,7 @@ export default function AwbList() {
   const [error, setError] = useState('')
   const { confirm } = useDialog()
   const q = query.trim().toLowerCase()
+  const qCompact = q.replace(/\s/g, '')
 
   async function handleDelete(number) {
     const ok = await confirm({
@@ -48,13 +49,13 @@ export default function AwbList() {
     const day = localDay(new Date(a.createdAt))
     if (from && day < from) return false
     if (to && day > to) return false
-    return (
-      !q ||
-      [a.number, a.shipper.name, a.consignee.name, a.consignee.country, a.service]
-        .join(' ')
-        .toLowerCase()
-        .includes(q)
-    )
+    if (!q) return true
+    // Tracking numbers are matched without spaces, so "9205 5903 8294…" also finds them.
+    if (qCompact && String(a.carrierTracking ?? '').replace(/\s/g, '').toLowerCase().includes(qCompact)) return true
+    return [a.number, a.carrierTracking, a.accountNo, a.shipper.name, a.consignee.name, a.consignee.city, a.consignee.country, a.service, a.carrier]
+      .join(' ')
+      .toLowerCase()
+      .includes(q)
   })
   const filtered = !!(q || from || to)
   // Totals of the shown list; voided AWBs are not counted.
@@ -91,7 +92,7 @@ export default function AwbList() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search AWB, shipper, consignee, country…"
+            placeholder="Search AWB, tracking no., shipper, consignee, country…"
             className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-11 text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-100 focus:outline-none"
           />
         </div>
@@ -179,6 +180,11 @@ export default function AwbList() {
                     <Link to={`/admin/awb/${a.number}`} className="font-bold text-brand-500 hover:text-accent-500">
                       {a.number}
                     </Link>
+                    {a.carrierTracking && (
+                      <span className="block font-mono text-[11px] text-slate-400" title="Tracking number">
+                        {a.carrierTracking}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-slate-500">
                     {new Date(a.createdAt).toLocaleDateString('en-GB')}
