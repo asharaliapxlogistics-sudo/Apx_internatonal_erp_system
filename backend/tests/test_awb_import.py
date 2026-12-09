@@ -103,6 +103,33 @@ def test_import_preview_and_commit(client, staff):
     assert old[0]["errors"] == ["Date is before July 2026."]
 
 
+def test_edit_imported_awb_with_blank_addresses(client, staff):
+    rows = upload(client, staff, [[datetime(2026, 11, 10), "", "APX CLIFF", 1, "USA", "KALEY ROSS", "WPX", "FEDEX"]]).json()["rows"]
+    number = client.post("/api/awb-import/commit", headers=staff, json={"fileName": "a.xlsx", "rows": rows}).json()["created"][0]
+    a = client.get(f"/api/awbs/{number}", headers=staff).json()
+    body = {k: a[k] for k in ("service", "actualWeight", "declaredValue", "productDetail", "shipper", "consignee", "pieces")}
+    assert body["consignee"]["address"] == "" and body["productDetail"] == ""
+
+    # Blank address, city, phone and product detail are fine on an imported AWB.
+    res = client.put(f"/api/awbs/{number}", headers=staff, json={**body, "actualWeight": 2.5})
+    assert res.status_code == 200, res.text
+    assert res.json()["actualWeight"] == 2.5 and res.json()["consignee"]["address"] == ""
+    # What is filled in is still checked; name and country stay required.
+    bad_phone = {**body, "consignee": {**body["consignee"], "phone": "abc"}}
+    assert client.put(f"/api/awbs/{number}", headers=staff, json=bad_phone).status_code == 422
+    no_name = {**body, "consignee": {**body["consignee"], "name": ""}}
+    assert client.put(f"/api/awbs/{number}", headers=staff, json=no_name).status_code == 422
+
+    # An AWB made on the form still needs every field when edited.
+    from tests.test_awbs_shipments import new_awb
+    m = new_awb(client, staff)
+    mbody = {k: m[k] for k in ("service", "actualWeight", "declaredValue", "productDetail", "shipper", "consignee", "pieces")}
+    blank = {**mbody, "consignee": {**mbody["consignee"], "address": "", "phone": ""}}
+    assert client.put(f"/api/awbs/{m['number']}", headers=staff, json=blank).status_code == 422
+    assert client.put(f"/api/awbs/{m['number']}", headers=staff, json={**mbody, "productDetail": ""}).status_code == 422
+    assert client.put(f"/api/awbs/{m['number']}", headers=staff, json=mbody).status_code == 200
+
+
 def test_import_rejects_non_excel(client, staff):
     res = client.post("/api/awb-import/preview", headers=staff, files={"file": ("a.csv", b"a,b", "text/csv")})
     assert res.status_code == 400

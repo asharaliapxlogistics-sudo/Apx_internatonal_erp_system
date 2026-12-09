@@ -1,11 +1,13 @@
 from fastapi import APIRouter, HTTPException, Query, status
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
 from app.deps import DbSession, StaffUser
 from app.models import Awb, AwbItem, AwbPiece, Customer
 from app.models.mixins import utcnow
-from app.schemas.awb import AwbIn, AwbOut, Customs, VoidIn, awb_out, party_columns
+from app.schemas.awb import AwbEditIn, AwbIn, AwbOut, Customs, VoidIn, awb_out, party_columns
 from app.services.audit import record
 from app.services.numbers import next_number
 
@@ -34,7 +36,7 @@ def list_awbs(_: StaffUser, db: DbSession, q: str = "", customer_id: str | None 
     if q.strip():
         like = f"%{q.strip()}%"
         stmt = stmt.where(
-            or_(Awb.number.like(like), Awb.shipper_name.like(like), Awb.consignee_name.like(like),
+            or_(Awb.number.like(like), Awb.carrier_tracking.like(like), Awb.shipper_name.like(like), Awb.consignee_name.like(like),
                 Awb.consignee_country.like(like), Awb.service.like(like))
         )
     return [awb_out(a) for a in db.scalars(stmt)]
@@ -80,11 +82,17 @@ def create_awb(body: AwbIn, user: StaffUser, db: DbSession):
 
 
 @router.put("/{number}", response_model=AwbOut)
-def update_awb(number: str, body: AwbIn, user: StaffUser, db: DbSession):
-    """Edit a saved AWB. Number, date, status, carrier and tracking history stay as they are."""
+def update_awb(number: str, body: AwbEditIn, user: StaffUser, db: DbSession):
+    """Edit a saved AWB. Number, date, status, carrier and tracking history stay as they are.
+    AWBs imported from Excel may keep blank addresses, phones and product detail; others need them all."""
     awb = get_or_404(db, number)
     if awb.status == "Void":
         raise HTTPException(status.HTTP_409_CONFLICT, f"AWB {number} is void. Remove the void before editing.")
+    if not awb.import_file:
+        try:
+            AwbIn.model_validate(body.model_dump())
+        except ValidationError as e:
+            raise RequestValidationError(e.errors(include_url=False)) from None
     for key, value in awb_fields(body, db).items():
         setattr(awb, key, value)
     record(db, user, "awb.update", "awb", number,

@@ -55,20 +55,22 @@ function Card({ title, children }) {
   )
 }
 
-function partyErrors(prefix, p, isShipper) {
+// `loose`: an AWB imported from Excel, which has no addresses or phones; those may stay blank,
+// but whatever is filled in is still checked. Keep in step with PartyLooseIn in backend/app/schemas/awb.py.
+function partyErrors(prefix, p, isShipper, loose) {
   return {
     [`${prefix}.name`]: hasLetters('Name', p.name, { required: true }),
-    [`${prefix}.address`]: p.address.trim() ? '' : 'Enter the address.',
-    [`${prefix}.city`]: hasLetters('City', p.city, { required: true }),
+    [`${prefix}.address`]: loose || p.address.trim() ? '' : 'Enter the address.',
+    [`${prefix}.city`]: hasLetters('City', p.city, { required: !loose }),
     [`${prefix}.zip`]: pkPostal(p.country, p.zip),
     [`${prefix}.country`]: p.country.trim() ? '' : 'Enter the country.',
-    [`${prefix}.phone`]: phoneFor(p.country, p.phone),
+    [`${prefix}.phone`]: loose && !p.phone.trim() ? '' : phoneFor(p.country, p.phone),
     [`${prefix}.email`]: email(p.email),
     [`${prefix}.ntnCnic`]: isShipper ? ntnOrCnic(p.ntnCnic) : '',
   }
 }
 
-function check({ shipper, consignee, form, pieces, items }) {
+function check({ shipper, consignee, form, pieces, items, loose }) {
   const pieceErrors = {}
   pieces.forEach((p, i) => {
     const dims = [p.length, p.width, p.height]
@@ -78,18 +80,18 @@ function check({ shipper, consignee, form, pieces, items }) {
     }
   })
   return errorsOf({
-    ...partyErrors('shipper', shipper, true),
-    ...partyErrors('consignee', consignee, false),
+    ...partyErrors('shipper', shipper, true, loose),
+    ...partyErrors('consignee', consignee, false, loose),
     service: form.service.trim() ? '' : 'Choose the service.',
     actualWeight: positive('Actual weight', form.actualWeight, { max: 5000 }),
     declaredValue: form.declaredValue !== '' && !(Number(form.declaredValue) >= 0) ? 'Declared value cannot be negative.' : '',
-    productDetail: form.productDetail.trim() ? '' : 'Enter the product detail.',
+    productDetail: loose || form.productDetail.trim() ? '' : 'Enter the product detail.',
     ...pieceErrors,
     ...itemErrors(items),
   })
 }
 
-function PartyFields({ party, onChange, kind, errors }) {
+function PartyFields({ party, onChange, kind, errors, loose }) {
   const set = (key) => (e) => onChange({ ...party, [key]: e.target.value })
   const isShipper = kind === 'shipper'
   const err = (key) => errors[`${kind}.${key}`]
@@ -110,11 +112,11 @@ function PartyFields({ party, onChange, kind, errors }) {
           <input className={inputCls} value={party.company} onChange={set('company')} maxLength={190} />
         </Field>
       )}
-      <Field label="Address" required className="sm:col-span-2" error={err('address')}>
-        <input data-field={field('address')} className={cls('address')} value={party.address} onChange={set('address')} maxLength={255} required />
+      <Field label="Address" required={!loose} className="sm:col-span-2" error={err('address')}>
+        <input data-field={field('address')} className={cls('address')} value={party.address} onChange={set('address')} maxLength={255} required={!loose} />
       </Field>
-      <Field label="City" required error={err('city')}>
-        <input data-field={field('city')} className={cls('city')} value={party.city} onChange={set('city')} maxLength={80} required />
+      <Field label="City" required={!loose} error={err('city')}>
+        <input data-field={field('city')} className={cls('city')} value={party.city} onChange={set('city')} maxLength={80} required={!loose} />
       </Field>
       <Field label="Zip code" hint={pk ? '5 digits, e.g. 75500' : undefined} error={err('zip')}>
         <input data-field={field('zip')} className={cls('zip')} value={party.zip} onChange={set('zip')} maxLength={20} />
@@ -129,7 +131,7 @@ function PartyFields({ party, onChange, kind, errors }) {
           required
         />
       </Field>
-      <Field label="Telephone" required hint={pk ? PK_PHONE_HINT : INTL_PHONE_HINT} error={err('phone')}>
+      <Field label="Telephone" required={!loose} hint={pk ? PK_PHONE_HINT : INTL_PHONE_HINT} error={err('phone')}>
         <input
           data-field={field('phone')}
           className={cls('phone')}
@@ -139,7 +141,7 @@ function PartyFields({ party, onChange, kind, errors }) {
           onChange={set('phone')}
           placeholder={pk ? '0300-1234567' : '+44 7700 900123'}
           maxLength={40}
-          required
+          required={!loose}
         />
       </Field>
       <Field label="Email" className="sm:col-span-2" error={err('email')}>
@@ -242,7 +244,9 @@ export default function AwbForm({ existing }) {
   }, [customers])
 
   // Shown after the first save attempt, then updated as the user types.
-  const errors = tried ? check({ shipper, consignee, form, pieces, items }) : {}
+  // AWBs imported from Excel carry no addresses or phones, so those may stay blank when editing them.
+  const loose = !!existing?.importFile
+  const errors = tried ? check({ shipper, consignee, form, pieces, items, loose }) : {}
   const cls = (key) => `${inputCls} ${errors[key] ? errCls : ''}`
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -265,7 +269,7 @@ export default function AwbForm({ existing }) {
     e.preventDefault()
     setError('')
     setTried(true)
-    const found = check({ shipper, consignee, form, pieces, items })
+    const found = check({ shipper, consignee, form, pieces, items, loose })
     if (Object.keys(found).length) {
       setTimeout(() => focusFirstError(found))
       return
@@ -300,6 +304,11 @@ export default function AwbForm({ existing }) {
             ? 'AWB number, date and tracking history stay the same.'
             : 'AWB number, date and time are generated automatically when you save.'}
         </p>
+        {loose && (
+          <p className="mt-1 text-sm text-slate-500">
+            Imported from Excel ({existing.importFile}): addresses, phones and product detail may stay blank.
+          </p>
+        )}
       </div>
 
       {fromAddress.address && (
@@ -328,10 +337,10 @@ export default function AwbForm({ existing }) {
               ))}
             </select>
           </Field>
-          <PartyFields party={shipper} onChange={setShipper} kind="shipper" errors={errors} />
+          <PartyFields party={shipper} onChange={setShipper} kind="shipper" errors={errors} loose={loose} />
         </Card>
         <Card title="Consignee">
-          <PartyFields party={consignee} onChange={setConsignee} kind="consignee" errors={errors} />
+          <PartyFields party={consignee} onChange={setConsignee} kind="consignee" errors={errors} loose={loose} />
         </Card>
       </div>
 
@@ -455,8 +464,8 @@ export default function AwbForm({ existing }) {
         </div>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <Field label="Product detail" required error={errors.productDetail}>
-            <input data-field="productDetail" className={cls('productDetail')} value={form.productDetail} onChange={set('productDetail')} maxLength={255} required />
+          <Field label="Product detail" required={!loose} error={errors.productDetail}>
+            <input data-field="productDetail" className={cls('productDetail')} value={form.productDetail} onChange={set('productDetail')} maxLength={255} required={!loose} />
           </Field>
           <Field label="Comments">
             <input className={inputCls} value={form.comments} onChange={set('comments')} maxLength={255} />

@@ -40,6 +40,25 @@ class PartyIn(Party):
         return self
 
 
+class PartyLooseIn(Party):
+    """Shipper or consignee on an AWB imported from Excel: the sheet gives only names and the country,
+    so address, city and phone may stay blank. Whatever is filled in is checked like the form."""
+
+    name: letters("Name") = Field(min_length=1, max_length=190)
+    city: letters("City") = Field(default="", max_length=80)
+    country: str = Field(min_length=1, max_length=80)
+    email: OptionalEmail = Field(default="", max_length=190)
+    ntn_cnic: NtnOrCnic = Field(default="", max_length=30)
+
+    @model_validator(mode="after")
+    def check(self):
+        if self.phone.strip():
+            self.phone = phone_for(self.country, self.phone)
+        if is_pakistan(self.country):
+            self.zip = pk_postal(self.zip)
+        return self
+
+
 class Piece(CamelModel):
     length: Dimension | None = None  # cm
     width: Dimension | None = None
@@ -110,6 +129,15 @@ class AwbIn(AwbBase):
             if any(d is not None for d in dims) and not all(d and d > 0 for d in dims):
                 raise ValueError(f"Piece {i}: enter length, width and height (all more than 0), or leave all three empty.")
         return self
+
+
+class AwbEditIn(AwbIn):
+    """An edit, with the same weight and piece checks. AWBs imported from Excel are saved with these looser
+    party checks (blank addresses, phones and product detail allowed); every other AWB is checked again as AwbIn."""
+
+    shipper: PartyLooseIn
+    consignee: PartyLooseIn
+    product_detail: str = Field(default="", max_length=255)
 
 
 class AwbOut(AwbBase):
