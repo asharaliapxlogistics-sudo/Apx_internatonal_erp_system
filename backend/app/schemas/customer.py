@@ -9,6 +9,7 @@ CustomerType = Literal["Corporate", "E-commerce", "Walk-in"]
 
 
 class CustomerIn(CamelModel):
+    customer_code: str = Field(default="", max_length=40)
     type: CustomerType = "Corporate"
     name: letters("Company name") = Field(min_length=1, max_length=190)
     contact_person: letters("Contact person") = Field(default="", max_length=120)
@@ -27,6 +28,7 @@ class CustomerIn(CamelModel):
     def check(self):
         if not self.name or not self.city:
             raise ValueError("Company name and city are required.")
+        self.customer_code = " ".join(self.customer_code.split())
         if is_pakistan(self.country):
             self.zip = pk_postal(self.zip)
         return self
@@ -38,6 +40,7 @@ class CustomerOut(CamelModel):
     id: str
     account_seq: int
     account_no: str
+    customer_code: str
     type: CustomerType
     name: str
     contact_person: str

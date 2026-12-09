@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Building2, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Building2, FileUp, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import LoadState from '../../../components/LoadState'
 import { useCustomerFilter } from '../../../context/CustomerFilter'
 import { useDialog } from '../../../context/Dialog'
 import { CUSTOMER_TYPES, deleteCustomer } from '../../../lib/customers'
+import CustomerImport from './CustomerImport'
 
 export default function CustomerList() {
   const { customers: all, customersLoaded, customersError, reloadCustomers } = useCustomerFilter()
@@ -12,13 +13,14 @@ export default function CustomerList() {
   const [query, setQuery] = useState('')
   const [type, setType] = useState('All')
   const [error, setError] = useState('')
-  const q = query.trim().toLowerCase()
+  const [importing, setImporting] = useState(false)
+  const q =query.trim().toLowerCase()
 
   const customers = all.filter(
     (c) =>
       (type === 'All' || c.type === type) &&
       (!q ||
-        [c.accountNo, c.name, c.contactPerson, c.phone, c.email, c.city, c.ntn, c.cnic]
+        [c.accountNo, c.customerCode, c.name, c.contactPerson, c.phone, c.email, c.city, c.ntn, c.cnic]
           .join(' ')
           .toLowerCase()
           .includes(q)),
@@ -53,13 +55,25 @@ export default function CustomerList() {
             {all.length} {all.length === 1 ? 'customer' : 'customers'}
           </p>
         </div>
-        <Link
-          to="/admin/customers/new"
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-accent-500/25 hover:bg-accent-600"
-        >
-          <Plus size={18} /> Add Customer
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {!importing && (
+            <button
+              onClick={() => setImporting(true)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink-900 hover:bg-slate-100"
+            >
+              <FileUp size={18} /> Import Excel
+            </button>
+          )}
+          <Link
+            to="/admin/customers/new"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-accent-500/25 hover:bg-accent-600"
+          >
+            <Plus size={18} /> Add Customer
+          </Link>
+        </div>
       </div>
+
+      {importing && <CustomerImport onImported={reloadCustomers} onClose={() => setImporting(false)} />}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative max-w-md flex-1">
@@ -67,7 +81,7 @@ export default function CustomerList() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, account #, phone, city, NTN…"
+            placeholder="Search name, account #, code, phone, city, NTN…"
             className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-11 text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-100 focus:outline-none"
           />
         </div>
@@ -111,6 +125,7 @@ export default function CustomerList() {
             <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase">
               <tr>
                 <th className="px-4 py-3">Account #</th>
+                <th className="px-4 py-3">Code</th>
                 <th className="px-4 py-3">Customer</th>
                 <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Phone</th>
@@ -124,6 +139,7 @@ export default function CustomerList() {
               {customers.map((c) => (
                 <tr key={c.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3 font-bold whitespace-nowrap text-brand-500">{c.accountNo}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{c.customerCode || <span className="text-slate-300">—</span>}</td>
                   <td className="px-4 py-3">
                     <Link to={`/admin/customers/${c.id}`} className="font-semibold text-ink-900 hover:text-accent-500">
                       {c.name}

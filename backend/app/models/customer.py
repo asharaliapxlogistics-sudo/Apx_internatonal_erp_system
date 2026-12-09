@@ -12,6 +12,8 @@ class Customer(UUIDPk, Timestamps, Base):
 
     account_seq: Mapped[int] = mapped_column(Integer, unique=True)
     account_no: Mapped[str] = mapped_column(String(20), unique=True)  # APX-1001
+    # The office's own code for the customer (optional, typed by staff or imported). Unique when filled.
+    customer_code: Mapped[str] = mapped_column(String(40), default="", index=True)
     type: Mapped[str] = mapped_column(String(20), default="Corporate")
     name: Mapped[str] = mapped_column(String(190), index=True)
     contact_person: Mapped[str] = mapped_column(String(120), default="")

@@ -161,6 +161,9 @@ function CustomerFormFields({ existing }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label="Customer code" hint="Your own code for this customer (optional)">
+            <input data-field="customerCode" className={inputCls} value={form.customerCode} onChange={set('customerCode')} placeholder="e.g. C-0012" maxLength={40} />
+          </Field>
           <Field label={isWalkIn ? 'Customer name' : 'Company name'} required error={errors.name}>
             <input data-field="name" className={cls('name')} value={form.name} onChange={set('name')} maxLength={190} required />
           </Field>
@@ -172,7 +175,7 @@ function CustomerFormFields({ existing }) {
           <Field label="Phone" required hint={PK_PHONE_HINT} error={errors.phone}>
             <input data-field="phone" className={cls('phone')} type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} placeholder="0300-1234567" maxLength={40} required />
           </Field>
-          <Field label="Email" error={errors.email}>
+          <Field label="Email" error={errors.email} className={isWalkIn ? '' : 'lg:col-span-2'}>
             <input data-field="email" className={cls('email')} type="email" value={form.email} onChange={set('email')} placeholder="name@company.com" maxLength={190} />
           </Field>
           <Field label="Address" className="sm:col-span-2">
