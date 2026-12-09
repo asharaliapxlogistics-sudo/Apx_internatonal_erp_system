@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Printer } from 'lucide-react'
+import { ArrowLeft, FileSpreadsheet, FileText, Loader2, Printer } from 'lucide-react'
 import LoadState from '../../../components/LoadState'
 import { useAppSettings } from '../../../context/AppSettings'
 import { useApi } from '../../../hooks/useApi'
@@ -21,6 +21,8 @@ export default function AwbDailyList() {
   const { data, error, reload } = useApi(listAwbs, [])
   const settings = useAppSettings()
   const companyName = settings?.company?.name || 'APX INTERNATIONAL'
+  const [exporting, setExporting] = useState('') // 'excel' | 'pdf' while a file is being made
+  const [exportError, setExportError] = useState('')
 
   if (!data) return <LoadState error={error} onRetry={reload} />
 
@@ -37,6 +39,36 @@ export default function AwbDailyList() {
     },
     { pieces: 0, weight: 0 },
   )
+
+  async function handleExport(kind) {
+    setExportError('')
+    setExporting(kind)
+    try {
+      const rows = awbs.map((a) => ({
+        number: a.number,
+        shipper: a.shipper.name,
+        consignee: a.consignee.name,
+        destination: [a.consignee.city, a.consignee.country].filter(Boolean).join(', '),
+        service: a.service,
+        pieces: a.pieces.length,
+        weight: calcWeights(a.pieces, a.actualWeight).chargeable,
+      }))
+      const args = {
+        companyName,
+        dayLabel: longDay(day),
+        rows,
+        totals: { pieces: totals.pieces, weight: Number(totals.weight.toFixed(3)) },
+        voided,
+        fileName: `daily-shipments-${day}.${kind === 'excel' ? 'xlsx' : 'pdf'}`,
+      }
+      const { dailyExcel, dailyPdf } = await import('../../../lib/dailyExport')
+      await (kind === 'excel' ? dailyExcel(args) : dailyPdf(args))
+    } catch (err) {
+      setExportError(`Could not export: ${err.message}`)
+    } finally {
+      setExporting('')
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -61,6 +93,20 @@ export default function AwbDailyList() {
             className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-brand-500 focus:ring-4 focus:ring-brand-100 focus:outline-none"
           />
           <button
+            onClick={() => handleExport('excel')}
+            disabled={awbs.length === 0 || !!exporting}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink-900 hover:bg-slate-100 disabled:opacity-40"
+          >
+            {exporting === 'excel' ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} />} Excel
+          </button>
+          <button
+            onClick={() => handleExport('pdf')}
+            disabled={awbs.length === 0 || !!exporting}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink-900 hover:bg-slate-100 disabled:opacity-40"
+          >
+            {exporting === 'pdf' ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />} PDF
+          </button>
+          <button
             onClick={() => window.print()}
             disabled={awbs.length === 0}
             className="inline-flex items-center gap-1.5 rounded-xl bg-ink-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-800 disabled:opacity-40"
@@ -69,6 +115,12 @@ export default function AwbDailyList() {
           </button>
         </div>
       </div>
+
+      {exportError && (
+        <p role="alert" className="no-print rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-accent-600">
+          {exportError}
+        </p>
+      )}
 
       <div className="print-area rounded-2xl border border-slate-200 bg-white p-6 print:rounded-none print:border-0 print:p-0">
         <div className="flex flex-wrap items-end justify-between gap-2 border-b-2 border-ink-900 pb-3">

@@ -12,12 +12,15 @@
   },
   "dependencies": {
     "jsbarcode": "^3.12.3",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.53.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.4",
-    "serve": "^14.2.6"
+    "serve": "^14.2.6",
+    "write-excel-file": "^4.1.9"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
